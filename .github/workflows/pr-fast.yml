@@ -4,6 +4,11 @@ name: PR 快检查
 on:
   pull_request:
 
+# 同一个 PR 连续推送时，自动取消旧的未完成任务，节省时间与算力。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   fast:
     # 攒批的 PR（batch/N）走「批次重检查」，这里跳过；两种做法可以并存
@@ -18,10 +23,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
       - run: pip install -e ".[dev]" # 换成你项目的安装命令
       - name: 规则检查（和 ① 一样，防止有人跳过本地钩子）
         run: |
           ruff check .
           ruff format --check .
+          mypy
       - name: 只跑和这次改动相关的测试
         run: python scripts/related_tests.py "origin/${{ github.base_ref }}"
